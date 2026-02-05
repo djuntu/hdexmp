@@ -1,0 +1,16 @@
+[package]
+name = "bog/hd-test"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+
+[dependencies]
+promise = "evaera/promise@4.0.0"
+sequent = "sleitnick/sequent@0.1.0"
+task-queue = "sleitnick/task-queue@1.0.0"
+pid = "sleitnick/pid@2.1.0"
+silo = "sleitnick/silo@0.2.0"
+buffer-util = "sleitnick/buffer-util@0.3.2"
+enum-list = "sleitnick/enum-list@2.1.0"
+timer = "sleitnick/timer@2.0.0"
+trove = "sleitnick/trove@1.8.0"

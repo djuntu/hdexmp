@@ -1,0 +1,12 @@
+{
+  "name": "HD test",
+  "tree": {
+    "$className": "DataModel",
+    "ServerScriptService": {
+      "$path": "src/server",
+      "Packages": {
+        "$path": "Packages"
+      }
+    }
+  }
+}
