@@ -6,9 +6,7 @@ local Server = game:GetService("ServerScriptService")
 
 -- Dependencies
 local Promise = require(Server.Packages.promise)
-local PID = require(Server.Packages.pid)
 local Sequent = require(Server.Packages.sequent)
-local TaskQueue = require(Server.Packages["task-queue"])
 local Silo = require(Server.Packages.silo)
 local BufferUtil = require(Server.Packages["buffer-util"])
 local Timer = require(Server.Packages.timer)
@@ -57,14 +55,7 @@ function Attacker.new(config: AttackerConfig)
 	self.breathRate = config.breathRate or 1
 	self.attackableDistance = config.attackableDistance or 5
 	self.humanoid = config.humanoid or nil
-	self.maxSpeed = config.maxSpeed or 5
-
-	if self:IsEntity() then
-		self.movementCruisePID = PID.new(0, self.maxSpeed, 0.1, 0.8, 0)
-	else
-		self.movementCruisePID = PID.new(0, 1, math.min(1, math.max(0, self.maxSpeed)), 0.8, 0)
-	end
-	self.movementThrottle = 0
+	self.speed = config.speed or 5
 
 	-- Create the predicate for deciding whether a player can be a target or not:
 	self.isInDistance = function(player: Player)
@@ -92,9 +83,8 @@ function Attacker.new(config: AttackerConfig)
 	self.Tasks = {
 		["Passive"] = 1,
 		["Attacking"] = 2,
-		["RunningAway"] = 3,
-		["Dead"] = 4,
-		["Neutral"] = 5, -- Default
+		["Dead"] = 3,
+		["Neutral"] = 4, -- Default
 	}
 
 	self.Events = {
@@ -162,6 +152,10 @@ function Attacker.new(config: AttackerConfig)
 
 		self:AddHook("StateChanged_Task", function(new, old)
 			self:_Log(`Now tasking {new} - previous: {old}`, "STATE_CHANGED")
+
+			if old == self.Tasks.Attacking then
+				self.Events.StopAttacking:Fire()
+			end
 		end)
 		self:StartLifecycle()
 	end
@@ -195,17 +189,29 @@ function Attacker.prototype:StartAttacking()
 	end
 
 	self.state:Dispatch(self.state.Actions.SetIsMoving(true))
-
 	self.ThrottleTrove:Add(RunService.Stepped:Connect(function(elapsed, deltaTime: number)
-		local throttle = self.movementCruisePID:Calculate(self.maxSpeed, self.movementThrottle, deltaTime)
-		
+		if not target.Character then
+			return
+		end
+
+		if not target.Character.HumanoidRootPart then
+			return
+		end
+
+
+		local position: Vector3 = self.currentPosition
+		local targetPosition: Vector3 = target.Character.HumanoidRootPart.Position
+		self.currentPosition = position:Lerp(targetPosition, deltaTime * self.speed)
+
 		if isEntity then
-			self.currentPosition
+			if not self.humanoid.PrimaryPart then
+				return
+			end
+
+			self.humanoid.PrimaryPart.Position = self.currentPosition
 		end
 	end))
 end
-
-function Attacker.prototype:RunAway() end
 
 function Attacker.prototype:CanAttack(): boolean
 	local state = self.state:GetState()[1]
@@ -300,6 +306,10 @@ function Attacker.prototype:AttackTargetIfPossible()
 				-- Dispatch a new target to the state:
 				self.state:Dispatch(self.state.Actions.SetTask(self.Tasks.Attacking))
 				self.state:Dispatch(self.state.Actions.SetTarget(target))
+			else
+				print("no targets...")
+				self.state:Dispatch(self.state.Actions.SetTask(self.Tasks.Passive))
+				self.state:Dispatch(self.state.Actions.SetTarget(nil))
 			end
 		end)
 		:catch(function(e: string)
@@ -478,7 +488,7 @@ export type AttackerConfig = {
 	canBeTargetted: ((Player) -> boolean)?,
 	spawnLocation: Vector3?,
 	attackableDistance: number?,
-	maxSpeed: number?,
+	speed: number?,
 }
 
 return Attacker
